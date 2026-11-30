@@ -24,14 +24,14 @@ let package = Package(
   ],
   dependencies: [
     .package(
-      url: "https://github.com/apple/swift-argument-parser", from: "1.3.0"),
+      url: "https://github.com/apple/swift-argument-parser", from: "1.8.0"),
     .package(
       url: "https://github.com/swiftlang/swift-syntax.git", from: "603.0.0"),
     .package(
       url: "https://github.com/pointfreeco/swift-macro-testing.git",
-      from: "0.6.4"),
+      from: "0.6.5"),
     .package(
-      url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.0.0"),
+      url: "https://github.com/swiftlang/swift-docc-plugin", from: "1.5.0"),
   ],
   targets: [
     .target(
@@ -40,6 +40,7 @@ let package = Package(
       swiftSettings: [
         .enableExperimentalFeature("Lifetimes"),
         .strictMemorySafety(),
+        .treatWarning("StrictMemorySafety", as: .error),
       ]
     ),
     .macro(
@@ -115,21 +116,21 @@ let package = Package(
 if isSet("ENABLE_BENCHMARKING") {
   package.dependencies += [
     .package(
-      url: "https://github.com/ordo-one/package-benchmark",
-      .upToNextMajor(from: "1.4.0"))
+      url: "https://github.com/ordo-one/benchmark",
+      .upToNextMajor(from: "1.39.0"))
   ]
   package.targets += [
     .executableTarget(
       name: "ParsingBenchmarks",
       dependencies: [
-        .product(name: "Benchmark", package: "package-benchmark"),
+        .product(name: "Benchmark", package: "benchmark"),
         "BinaryParsing",
         "ParserTest",
         "TestData",
       ],
-      path: "Benchmarks",
+      path: "Benchmarks/ParsingBenchmarks",
       plugins: [
-        .plugin(name: "BenchmarkPlugin", package: "package-benchmark")
+        .plugin(name: "BenchmarkPlugin", package: "benchmark")
       ]
     )
   ]
