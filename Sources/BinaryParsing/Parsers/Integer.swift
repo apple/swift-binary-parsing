@@ -166,20 +166,13 @@ extension FixedWidthInteger where Self: BitwiseCopyable {
 
     // 4) Check that byteExtension matches sign.
     let isNegative = (result < 0)
-    let byteExtensionIsPositive =
-      switch byteExtension {
-      case nil, 0xff:
-        false
-      case 0:
-        true
-      default:
-        throw ParsingError(status: .invalidValue, location: input.startPosition)
-      }
-
-    if isNegative && byteExtensionIsPositive {
-      throw ParsingError(
-        status: .invalidValue,
-        location: input.startPosition)
+    switch byteExtension {
+    case nil:
+      break
+    case 0x00 where !isNegative, 0xff where isNegative:
+      break
+    default:
+      throw ParsingError(status: .invalidValue, location: input.startPosition)
     }
 
     self = result

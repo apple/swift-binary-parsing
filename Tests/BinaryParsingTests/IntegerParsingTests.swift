@@ -39,6 +39,38 @@ struct IntegerParsingTests {
     }
   }
 
+  /// Padding that is valid for the opposite sign must be rejected: all ones
+  /// for a non-negative value, all zeroes for a negative one.
+  func expectOppositeSignPaddingThrows<T: FixedWidthInteger & BitwiseCopyable>(
+    for number: T, paddedSize: Int
+  ) {
+    let padding: UInt8 = (number < 0) ? 0x00 : 0xff
+    let bePadded = [UInt8](
+      bigEndian: number, paddingTo: paddedSize, withPadding: padding)
+    let lePadded = [UInt8](
+      littleEndian: number, paddingTo: paddedSize, withPadding: padding)
+    #expect(throws: ParsingError.self) {
+      try bePadded.withParserSpan {
+        try T(parsingBigEndian: &$0, byteCount: paddedSize)
+      }
+    }
+    #expect(throws: ParsingError.self) {
+      try bePadded.withParserSpan {
+        try T(parsing: &$0, endianness: .big, byteCount: paddedSize)
+      }
+    }
+    #expect(throws: ParsingError.self) {
+      try lePadded.withParserSpan {
+        try T(parsingLittleEndian: &$0, byteCount: paddedSize)
+      }
+    }
+    #expect(throws: ParsingError.self) {
+      try lePadded.withParserSpan {
+        try T(parsing: &$0, endianness: .little, byteCount: paddedSize)
+      }
+    }
+  }
+
   func fuzzMultiByteInteger<T: MultiByteInteger>(
     _ type: T.Type,
     using rng: inout some RandomNumberGenerator
@@ -172,6 +204,8 @@ struct IntegerParsingTests {
         }
       }
 
+      expectOppositeSignPaddingThrows(for: number, paddedSize: T.bitWidth * 2)
+
       do {
         let lebEncoded = [UInt8](encodingLEB128: number)
         let parsed = try lebEncoded.withParserSpan { try T(parsingLEB128: &$0) }
@@ -264,6 +298,8 @@ struct IntegerParsingTests {
           }
         }
       }
+
+      expectOppositeSignPaddingThrows(for: number, paddedSize: paddedSize)
 
       do {
         let lebEncoded = [UInt8](encodingLEB128: number)
@@ -364,6 +400,8 @@ struct IntegerParsingTests {
           }
         }
       }
+
+      expectOppositeSignPaddingThrows(for: number, paddedSize: T.bitWidth * 2)
 
       do {
         let lebEncoded = [UInt8](encodingLEB128: number)
@@ -654,6 +692,52 @@ struct IntegerParsingTests {
     let lebEncoded = input.map(UInt8.init)
     let result = try lebEncoded.withParserSpan { try Int(parsingLEB128: &$0) }
     #expect(result == expected)
+  }
+
+  @Test
+  func signedPaddingMustMatchSign() throws {
+    // Padding of all ones is a sign extension of a negative value only.
+    // 0xff 0x00 0x80 is -65408 as a 24-bit integer, which doesn't fit in
+    // `Int16`.
+    #expect(throws: ParsingError.self) {
+      try [0xff, 0x00, 0x80].withParserSpan {
+        try Int16(parsingBigEndian: &$0, byteCount: 3)
+      }
+    }
+    #expect(throws: ParsingError.self) {
+      try [0x80, 0x00, 0xff].withParserSpan {
+        try Int16(parsingLittleEndian: &$0, byteCount: 3)
+      }
+    }
+    // The same for all zeroes and a negative value.
+    #expect(throws: ParsingError.self) {
+      try [0x00, 0xff, 0x80].withParserSpan {
+        try Int16(parsingBigEndian: &$0, byteCount: 3)
+      }
+    }
+    #expect(throws: ParsingError.self) {
+      try [0xff, 0x7f].withParserSpan {
+        try Int8(parsingBigEndian: &$0, byteCount: 2)
+      }
+    }
+
+    // Padding that extends the sign of the value is accepted.
+    let extended1 = try [0xff, 0xff, 0x80].withParserSpan {
+      try Int16(parsingBigEndian: &$0, byteCount: 3)
+    }
+    #expect(extended1 == -128)
+    let extended2 = try [0x00, 0x00, 0x80].withParserSpan {
+      try Int16(parsingBigEndian: &$0, byteCount: 3)
+    }
+    #expect(extended2 == 128)
+    let extended3 = try [0x80, 0xff, 0xff].withParserSpan {
+      try Int16(parsingLittleEndian: &$0, byteCount: 3)
+    }
+    #expect(extended3 == -128)
+    let extended4 = try [0x80, 0x00, 0x00].withParserSpan {
+      try Int16(parsingLittleEndian: &$0, byteCount: 3)
+    }
+    #expect(extended4 == 128)
   }
 
   @Test
