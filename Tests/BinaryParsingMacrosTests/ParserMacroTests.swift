@@ -25,4 +25,44 @@ struct StringifyMacroSwiftTestingTests {
       "try _loadAndCheckDirectBytes(parsing: &data, bigEndianValue: 0x716f6966 as UInt32)"
     }
   }
+
+  @Test
+  func magicNumberStringWithEscapes() {
+    assertMacro {
+      #"try #magicNumber("BT\0\0", parsing: &data)"#
+    } expansion: {
+      "try _loadAndCheckDirectBytes(parsing: &data, bigEndianValue: 0x42540000 as UInt32)"
+    }
+  }
+
+  @Test
+  func magicNumberStringWithNonASCIIEscape() {
+    assertMacro {
+      #"try #magicNumber("\u{E9}A", parsing: &data)"#
+    } diagnostics: {
+      #"""
+      try #magicNumber("\u{E9}A", parsing: &data)
+          ┬──────────────────────────────────────
+          ╰─ 🛑 Magic number must be ASCII only.
+      """#
+    }
+  }
+
+  @Test
+  func magicNumberRawStringWithEscapes() {
+    assertMacro {
+      ##"try #magicNumber(#"BT\#0\#0"#, parsing: &data)"##
+    } expansion: {
+      "try _loadAndCheckDirectBytes(parsing: &data, bigEndianValue: 0x42540000 as UInt32)"
+    }
+  }
+
+  @Test
+  func magicNumberStringOfEscapesOnly() {
+    assertMacro {
+      #"try #magicNumber("\0\0", parsing: &data)"#
+    } expansion: {
+      "try _loadAndCheckDirectBytes(parsing: &data, bigEndianValue: 0x0 as UInt16)"
+    }
+  }
 }
